@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ITCZ — Live from Precipitation</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin: 0; height: 100%; background:#0b0e14; }
+  #map { position:absolute; inset:0; }
+  .panel {
+    position:absolute; z-index:1000; bottom:18px; left:18px;
+    background:rgba(15,18,26,.93); color:#e6edf3; padding:12px 14px;
+    border-radius:10px; font:13px/1.45 system-ui,sans-serif; max-width:310px;
+    box-shadow:0 4px 18px rgba(0,0,0,.45); border:1px solid #223;
+  }
+  .panel h3 { margin:0 0 8px; font-size:14px; }
+  .row { display:flex; align-items:center; gap:8px; margin:5px 0; }
+  .sw-live { width:24px; height:0; border-top:4px solid #ffd23f; border-radius:2px; }
+  .sw-band { width:24px; height:12px; background:rgba(255,210,63,.22); border:1px solid rgba(255,210,63,.55); }
+  .sw-clim { width:24px; height:0; border-top:2px dashed #8aa0b6; }
+  .win { display:flex; gap:6px; margin:10px 0 4px; }
+  .win button {
+    flex:1; padding:6px 4px; border-radius:7px; cursor:pointer;
+    background:#1b2230; color:#c7d3df; border:1px solid #2b3647; font:12px system-ui;
+  }
+  .win button.on { background:#ffd23f; color:#1a1400; border-color:#ffd23f; font-weight:600; }
+  .panel small { color:#9aa7b4; display:block; margin-top:8px; }
+  .panel .ts { color:#ffd23f; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+  <h3>Intertropical Convergence Zone</h3>
+  <div class="row"><span class="sw-live"></span> Live ITCZ axis (rain-belt centroid)</div>
+  <div class="row"><span class="sw-band"></span> Active convergence band (±3°)</div>
+  <div class="row"><span class="sw-clim"></span> August climatology (reference)</div>
+  <div class="win">
+    <button data-w="1">24 h</button>
+    <button data-w="3" class="on">3-day</button>
+    <button data-w="7">7-day</button>
+  </div>
+  <small id="meta">Loading live precipitation…</small>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  const map = L.map('map', { worldCopyJump:true, minZoom:2 }).setView([10, 70], 2);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution:'&copy; OpenStreetMap contributors', maxZoom:19
+  }).addTo(map);
+
+  const OFFS = [-360, 0, 360];
+
+  const CLIM = [
+    [-180,9],[-160,10],[-140,10],[-120,11],[-100,11],[-90,12],[-80,12],[-70,11],
+    [-60,11],[-40,10],[-20,10],[-10,12],[0,15],[10,18],[20,19],[30,19],[40,20],
+    [50,20],[60,22],[70,24],[75,25],[80,24],[90,22],[100,20],[110,18],[120,15],
+    [130,13],[140,12],[150,11],[160,10],[170,9],[180,9]
+  ];
+  OFFS.forEach(o => L.polyline(CLIM.map(([lng,lat]) => [lat, lng+o]),
+    { color:'#8aa0b6', weight:2, dashArray:'6 6', opacity:0.6 }).addTo(map));
+
+  function smooth(axis) {
+    const out = [];
+    for (let i=0;i<axis.length;i++){
+      let s=axis[i][1], n=1;
+      if (i>0 && axis[i][0]-axis[i-1][0]<=5){ s+=axis[i-1][1]; n++; }
+      if (i<axis.length-1 && axis[i+1][0]-axis[i][0]<=5){ s+=axis[i+1][1]; n++; }
+      out.push([axis[i][0], s/n]);
+    }
+    return out;
+  }
+
+  const live = L.layerGroup().addTo(map);
+  let DATA = null;
+
+  function render(w) {
+    live.clearLayers();
+    const raw = (DATA.windows[String(w)] || []).slice().sort((a,b)=>a[0]-b[0]);
+    const axis = smooth(raw);
+    const latlng = axis.map(([lng,lat]) => [lat,lng]);
+    const north = axis.map(([lng,lat]) => [lat+3, lng]);
+    const south = axis.map(([lng,lat]) => [lat-3, lng]).reverse();
+    OFFS.forEach(o => live.addLayer(L.polygon([...north,...south].map(([lat,lng])=>[lat,lng+o]),
+      { color:'#ffd23f', weight:0, fillColor:'#ffd23f', fillOpacity:0.16 })));
+    OFFS.forEach(o => live.addLayer(L.polyline(latlng.map(([lat,lng])=>[lat,lng+o]),
+      { color:'#ffd23f', weight:4, opacity:0.98 })));
+    OFFS.forEach(o => latlng.forEach(([lat,lng]) =>
+      live.addLayer(L.circleMarker([lat,lng+o], {radius:2.5, color:'#b8860b', weight:1,
+        fillColor:'#ffd23f', fillOpacity:1})));
+    const wl = w==1 ? 'last 24 h' : ('last '+w+' days');
+    document.getElementById('meta').innerHTML =
+      'Live ITCZ from Open-Meteo precipitation (<b>'+wl+'</b>), positioned by the rain-belt '+
+      'centroid per 5° longitude. Latest day '+DATA.latest_day+'. '+
+      '<span class="ts">Fetched '+(DATA.generated_utc||'').replace('T',' ').replace('Z',' UTC')+'</span>';
+  }
+
+  document.querySelectorAll('.win button').forEach(b =>
+    b.addEventListener('click', () => {
+      document.querySelectorAll('.win button').forEach(x=>x.classList.remove('on'));
+      b.classList.add('on');
+      if (DATA) render(+b.dataset.w);
+    }));
+
+  fetch('./data/itcz.json?_=' + Date.now())
+    .then(r => r.json())
+    .then(d => { DATA = d; render(3); })
+    .catch(e => document.getElementById('meta').textContent =
+      'Live data not loaded: ' + e + ' (climatology shown)');
+</script>
+</body>
+</html>

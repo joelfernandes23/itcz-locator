@@ -1,0 +1,10 @@
+{
+  "name": "itcz-derive",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Derive the ITCZ axis from live Open-Meteo precipitation",
+  "scripts": {
+    "start": "node run.mjs"
+  }
+}
