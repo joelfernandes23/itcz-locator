@@ -88,7 +88,7 @@
       { color:'#ffd23f', weight:4, opacity:0.98 })));
     OFFS.forEach(o => latlng.forEach(([lat,lng]) =>
       live.addLayer(L.circleMarker([lat,lng+o], {radius:2.5, color:'#b8860b', weight:1,
-        fillColor:'#ffd23f', fillOpacity:1})));
+        fillColor:'#ffd23f', fillOpacity:1}))));
     const wl = w==1 ? 'last 24 h' : ('last '+w+' days');
     document.getElementById('meta').innerHTML =
       'Live ITCZ from Open-Meteo precipitation (<b>'+wl+'</b>), positioned by the rain-belt '+
