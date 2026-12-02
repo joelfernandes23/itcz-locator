@@ -52,7 +52,7 @@ async function fetchBatch(batch) {
   const url = `${ENDPOINT}?${params}`;
   for (let attempt = 0; attempt < 6; attempt++) {
     try {
-      const res = await fetch(url);
+      const res = await fetch(url, { signal: AbortSignal.timeout(20_000) });
       if (res.status === 429) { await sleep(65_000); continue; }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -106,10 +106,19 @@ export async function deriveITCZ({ onProgress, clim = CLIM_AUG } = {}) {
   for (let i = 0; i < points.length; i += BATCH) {
     const batch = points.slice(i, i + BATCH);
     const res = await fetchBatch(batch);
+    if (res.length !== batch.length) throw new Error('Incomplete precipitation batch');
     batch.forEach(([lon, lat], k) => {
-      const d = res[k]?.daily || {};
-      grid.get(lon).set(lat, (d.precipitation_sum || []).map((v) => v ?? 0));
-      if (!days) days = d.time;
+      const { time, precipitation_sum: precipitation } = res[k]?.daily ?? {};
+      if (!Array.isArray(time) || time.length !== 8 ||
+          !Array.isArray(precipitation) || precipitation.length !== time.length ||
+          !precipitation.every((value) => Number.isFinite(value) && value >= 0)) {
+        throw new Error(`Incomplete precipitation series for ${lat}, ${lon}`);
+      }
+      days ??= time;
+      if (!time.every((day, index) => day === days[index])) {
+        throw new Error(`Mismatched observation dates for ${lat}, ${lon}`);
+      }
+      grid.get(lon).set(lat, precipitation);
     });
     onProgress?.(Math.min(i + BATCH, points.length), points.length);
     if (i + BATCH < points.length) await sleep(PACE_MS);
