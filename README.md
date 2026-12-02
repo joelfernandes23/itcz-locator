@@ -48,3 +48,9 @@ ITCZ (now) → jet-stream axis → anomaly maps → ENSO/MJO state → atmospher
 ## Notes / TODO
 
 - **Climatology prior** is August-only; add all 12 months in `derive.mjs`.
+
+## License
+
+The ITCZ Locator source code is licensed under the [PolyForm Noncommercial
+License 1.0.0](LICENSE). Commercial use requires separate permission from
+Joel Fernandes. Third-party components and weather data retain their own terms.

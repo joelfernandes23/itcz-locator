@@ -25,6 +25,8 @@ jobs:
           node-version: '24'
       - name: Generate weather data
         run: node backend/itcz/run.mjs
+      - name: Include software license
+        run: cp LICENSE frontend/license.txt
       - uses: actions/upload-pages-artifact@v4
         with:
           path: frontend
