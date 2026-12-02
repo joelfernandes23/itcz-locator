@@ -5,7 +5,7 @@ renderer. Identify and label the features other tools leave implicit, and explai
 them. First feature: the **Intertropical Convergence Zone (ITCZ)** drawn live on a
 map, with 24-hour / 3-day / 7-day windows.
 
-Destined for `met.joel-fernandes.com`.
+[Open the ITCZ map](https://joelfernandes23.github.io/itcz-locator/).
 
 ## How the ITCZ is derived
 
@@ -35,11 +35,11 @@ node backend/itcz/run.mjs          # ~5 min (paced to respect API rate limits)
 cd frontend && python3 -m http.server 8000   # open http://localhost:8000
 ```
 
-## Planned deployment
+## Deployment
 
-Scheduled Lambda (`index.mjs`, EventBridge every 6 h) → writes `itcz.json` to an
-S3 bucket → CloudFront serves both the static site and the JSON at
-`met.joel-fernandes.com`. Terraform IaC, mirroring the personal-website repo.
+GitHub Actions generates the weather JSON daily and publishes the map and data
+together to GitHub Pages. The workflow also runs on pushes to the default branch
+and can be started manually from the Actions tab.
 
 ## Roadmap
 
@@ -47,6 +47,4 @@ ITCZ (now) → jet-stream axis → anomaly maps → ENSO/MJO state → atmospher
 
 ## Notes / TODO
 
-- **Map tiles:** the prototype uses `tile.openstreetmap.org`, whose policy forbids
-  production use — switch to a keyed provider (MapTiler/Stadia) before going live.
 - **Climatology prior** is August-only; add all 12 months in `derive.mjs`.
