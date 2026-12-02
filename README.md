@@ -35,11 +35,27 @@ node backend/itcz/run.mjs          # ~5 min (paced to respect API rate limits)
 cd frontend && python3 -m http.server 8000   # open http://localhost:8000
 ```
 
-## Deployment
+## Data refresh and deployment
 
-GitHub Actions generates the weather JSON daily and publishes the map and data
-together to GitHub Pages. The workflow also runs on pushes to the default branch
-and can be started manually from the Actions tab.
+The **Refresh ITCZ data** workflow runs at 06:23 and 18:23 UTC. It generates and
+validates all three time windows, then commits the output to the
+`weather-data` branch. Each commit updates `latest.json` and adds a copy under
+`snapshots/` named by its UTC generation time. Failed fetches and invalid
+snapshots leave the last successful result in place.
+
+The **Publish ITCZ map** workflow copies `latest.json` into the Pages build as
+`data/itcz.json`. It runs after a successful refresh and when map files or the
+license change on `main`. Publishing uses the saved JSON and makes no
+Open-Meteo requests.
+
+To retry generation, run **Refresh ITCZ data** from the Actions tab on `main`.
+To retry a deployment using the existing snapshot, run **Publish ITCZ map**.
+GitHub schedules can start later than their specified time.
+
+## Checks
+
+Run `node --test backend/itcz/derive.test.mjs` to test derivation and snapshot
+validation with simulated weather data. CI also checks the map JavaScript.
 
 ## Roadmap
 

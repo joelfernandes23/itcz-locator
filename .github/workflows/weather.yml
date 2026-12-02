@@ -1,0 +1,68 @@
+name: Refresh ITCZ data
+
+on:
+  schedule:
+    - cron: '23 6,18 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: itcz-weather
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - name: Generate and validate weather data
+        run: |
+          node backend/itcz/run.mjs
+          node backend/itcz/validate.mjs
+      - name: Commit snapshot
+        shell: bash
+        run: |
+          set -euo pipefail
+          source="$PWD/frontend/data/itcz.json"
+          timestamp="$(node -p 'require("./frontend/data/itcz.json").generated_utc.replaceAll(":", "-")')"
+          checkout="$RUNNER_TEMP/itcz-weather"
+          branch=refs/heads/weather-data
+
+          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+            git fetch --no-tags --depth=1 origin "$branch"
+            git worktree add --detach "$checkout" FETCH_HEAD
+          else
+            status=$?
+            if [ "$status" -ne 2 ]; then
+              exit "$status"
+            fi
+            git worktree add --detach "$checkout" HEAD
+            git -C "$checkout" switch --orphan weather-data
+          fi
+
+          cd "$checkout"
+          mkdir -p snapshots
+          cp "$source" "snapshots/$timestamp.json"
+          cp "$source" latest.json
+          git add latest.json "snapshots/$timestamp.json"
+          git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+              commit -m "Store ITCZ snapshot $timestamp"
+          git -C "$GITHUB_WORKSPACE" push origin "$(git rev-parse HEAD):$branch"
+
+  deploy:
+    needs: refresh
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
